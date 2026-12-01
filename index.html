@@ -528,6 +528,8 @@
 
   function deleteTx(id) {
     state.transactions = state.transactions.filter(t => t.id !== id);
+    state.deleted = state.deleted || {};
+    state.deleted[id] = Date.now();
     saveAndSync();
     render();
   }
@@ -544,6 +546,7 @@
       return;
     }
     state.budget = num;
+    state.budgetUpdatedAt = Date.now();
     closeModal('budgetModal');
     saveAndSync();
     render();
@@ -889,6 +892,8 @@
 
   function removeFixedItem(id) {
     state.fixedExpenses = state.fixedExpenses.filter(f => f.id !== id);
+    state.deleted = state.deleted || {};
+    state.deleted[id] = Date.now();
     saveAndSync();
     renderFixedList();
   }
@@ -947,25 +952,102 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }
 
+  /* ===== 동기화: 덮어쓰지 않고 '합치기' =====
+     - 이 기기에만 있는 기록 + 드라이브에만 있는 기록을 모두 살림
+     - 같은 기록을 양쪽에서 고쳤으면 더 나중에 고친 쪽을 사용
+     - 삭제한 기록은 deleted 목록으로 기억해서 다시 살아나지 않게 함 */
+  function normalizeState(s) {
+    s = s || {};
+    return {
+      budget: Number(s.budget) || 2000000,
+      budgetUpdatedAt: Number(s.budgetUpdatedAt) || 0,
+      transactions: Array.isArray(s.transactions) ? s.transactions : [],
+      fixedExpenses: Array.isArray(s.fixedExpenses) ? s.fixedExpenses : [],
+      deleted: (s.deleted && typeof s.deleted === 'object') ? s.deleted : {}
+    };
+  }
+
+  function mergeStates(localRaw, remoteRaw) {
+    const local = normalizeState(localRaw);
+    const remote = normalizeState(remoteRaw);
+    const deleted = Object.assign({}, remote.deleted, local.deleted);
+    // 90일 지난 삭제 표시는 정리
+    const cutoff = Date.now() - 90 * 86400000;
+    Object.keys(deleted).forEach(id => { if (deleted[id] < cutoff) delete deleted[id]; });
+
+    const mergeList = (localList, remoteList) => {
+      const map = new Map();
+      [...remoteList, ...localList].forEach(item => {
+        if (!item || !item.id || deleted[item.id]) return;
+        const prev = map.get(item.id);
+        if (!prev || (item.updatedAt || 0) >= (prev.updatedAt || 0)) map.set(item.id, item);
+      });
+      return [...map.values()];
+    };
+
+    const useLocalBudget = local.budgetUpdatedAt > remote.budgetUpdatedAt;
+    return {
+      budget: useLocalBudget ? local.budget : remote.budget,
+      budgetUpdatedAt: Math.max(local.budgetUpdatedAt, remote.budgetUpdatedAt),
+      transactions: mergeList(local.transactions, remote.transactions),
+      fixedExpenses: mergeList(local.fixedExpenses, remote.fixedExpenses),
+      deleted
+    };
+  }
+
+  async function loadRemote() {
+    const url = `${driveCfg.url}?action=load&pin=${encodeURIComponent(driveCfg.pin)}&t=${Date.now()}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (json.status !== 'success' || !json.data) {
+      throw new Error(json.message || '비밀번호/URL을 확인하세요');
+    }
+    const remote = normalizeState(json.data);
+    migrateCategories(remote);
+    return remote;
+  }
+
+  async function saveRemote(data) {
+    const res = await fetch(driveCfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'save', pin: driveCfg.pin, data })
+    });
+    const json = await res.json();
+    if (json.status !== 'success') throw new Error(json.message || '설정 확인');
+  }
+
+  let syncBusy = false;
+  let syncAgain = false;
+
+  // 불러와서 → 합치고 → 다시 저장 (어느 기기에서 저장해도 서로의 기록을 지우지 않음)
+  async function syncMerge(label) {
+    if (!driveCfg.url || !driveCfg.pin) return;
+    if (syncBusy) { syncAgain = true; return; }
+    syncBusy = true;
+    try {
+      setSyncText(label);
+      const remote = await loadRemote();
+      migrateCategories(state);
+      const merged = mergeStates(state, remote);
+      state = merged;
+      saveLocal();
+      render();
+      if (JSON.stringify(merged) !== JSON.stringify(mergeStates({}, remote))) {
+        await saveRemote(merged);
+      }
+      setSyncText('✅ 구글 드라이브 동기화 완료 (' + new Date().toLocaleTimeString() + ')');
+    } catch (err) {
+      setSyncText('⚠️ 동기화 오류: ' + err.message + ' (이 기기에는 안전하게 저장됨)');
+    } finally {
+      syncBusy = false;
+      if (syncAgain) { syncAgain = false; syncMerge('☁️ 구글 드라이브에 저장 중...'); }
+    }
+  }
+
   async function saveAndSync() {
     saveLocal();
-    if (!driveCfg.url || !driveCfg.pin) return;
-    try {
-      setSyncText('☁️ 구글 드라이브에 저장 중...');
-      const res = await fetch(driveCfg.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'save', pin: driveCfg.pin, data: state })
-      });
-      const json = await res.json();
-      if (json.status === 'success') {
-        setSyncText('✅ 구글 드라이브 동기화 완료 (' + new Date().toLocaleTimeString() + ')');
-      } else {
-        setSyncText('⚠️ 동기화 오류: ' + (json.message || '설정 확인'));
-      }
-    } catch (err) {
-      setSyncText('⚠️ 네트워크 오류: ' + err.message);
-    }
+    await syncMerge('☁️ 구글 드라이브에 저장 중...');
   }
 
   async function syncFromDrive() {
@@ -973,28 +1055,7 @@
       openSyncModal();
       return;
     }
-    try {
-      setSyncText('☁️ 구글 드라이브에서 최신 내역 불러오는 중...');
-      const url = `${driveCfg.url}?action=load&pin=${encodeURIComponent(driveCfg.pin)}&t=${Date.now()}`;
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json.status === 'success' && json.data) {
-        state = {
-          budget: Number(json.data.budget) || 2000000,
-          transactions: Array.isArray(json.data.transactions) ? json.data.transactions : [],
-          fixedExpenses: Array.isArray(json.data.fixedExpenses) ? json.data.fixedExpenses : []
-        };
-        const migrated = migrateCategories(state);
-        saveLocal();
-        render();
-        if (migrated) { saveAndSync(); return; } // 바뀐 항목 이름을 드라이브에도 저장
-        setSyncText('✅ 구글 드라이브 최신 내역 동기화됨 (' + new Date().toLocaleTimeString() + ')');
-      } else {
-        setSyncText('⚠️ 불러오기 실패: ' + (json.message || '비밀번호/URL을 확인하세요'));
-      }
-    } catch (err) {
-      setSyncText('⚠️ 연결 오류: ' + err.message);
-    }
+    await syncMerge('☁️ 구글 드라이브와 합치는 중...');
   }
 
   function setSyncText(msg) {
@@ -1222,6 +1283,7 @@
     t.category = document.getElementById('editCat').value;
     t.amount = amount;
     t.memo = document.getElementById('editMemo').value.trim() || t.category;
+    t.updatedAt = Date.now();
 
     // 날짜를 바꿨다면 바뀐 날짜로 이동해서 보여주기
     selectedDateStr = date;
