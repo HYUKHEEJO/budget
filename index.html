@@ -61,6 +61,9 @@
     }
     .stat .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
     .stat .val { font-size: 1.4rem; font-weight: 800; }
+    .exp-split { font-size: 0.82rem; font-weight: 700; color: #334155; margin: 2px 0; }
+    .exp-split .fixed { color: #6d28d9; }
+    .exp-split .var { color: #c2410c; }
     .income-txt { color: var(--income); }
     .expense-txt { color: var(--expense); }
     .progress-wrap { margin-top: 10px; background: #e2e8f0; height: 8px; border-radius: 99px; overflow: hidden; }
@@ -135,6 +138,23 @@
       padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 0.88rem;
     }
 
+    .comp-row.clickable { cursor: pointer; border-radius: 8px; padding-left: 4px; padding-right: 4px; }
+    .comp-row.clickable:hover, .comp-row.open { background: #f8faff; }
+    .comp-arrow { display: inline-block; width: 16px; font-size: 0.7rem; color: var(--muted); }
+    .comp-detail {
+      list-style: none; margin: 4px 0 8px 20px; padding: 6px 10px; display: grid; gap: 2px;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+      max-height: 260px; overflow-y: auto;
+    }
+    .comp-detail li {
+      display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 0.84rem;
+      border-bottom: 1px dashed #e2e8f0; cursor: pointer;
+    }
+    .comp-detail li:last-child { border-bottom: none; }
+    .comp-detail li:hover { background: #eef2ff; border-radius: 6px; }
+    .comp-date { color: var(--muted); font-weight: 700; min-width: 42px; }
+    .comp-memo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.5);
       align-items: center; justify-content: center; padding: 16px; z-index: 100;
@@ -193,6 +213,7 @@
     <div class="stat">
       <div class="label">이번 주기 총 지출</div>
       <div class="val expense-txt" id="cycleExpVal">-0원</div>
+      <div class="exp-split" id="expSplitText">고정비 0원 + 비고정비 0원</div>
       <div class="sub" id="usagePctText">예산의 0% 사용</div>
     </div>
     <div class="stat">
@@ -1102,6 +1123,11 @@
     document.getElementById('cycleIncVal').textContent = '+' + incTotal.toLocaleString() + '원';
     document.getElementById('cycleExpVal').textContent = '-' + expTotal.toLocaleString() + '원';
     document.getElementById('usagePctText').textContent = `예산의 ${pct}% 사용`;
+    const fixedTotal = cycleTx.filter(t => t.type === 'expense' && t.category === '고정').reduce((a, b) => a + b.amount, 0);
+    const varTotal = expTotal - fixedTotal;
+    document.getElementById('expSplitText').innerHTML =
+      `<span class="fixed">고정비 ${fixedTotal.toLocaleString()}원</span> + ` +
+      `<span class="var">비고정비 ${varTotal.toLocaleString()}원</span>`;
 
     const remEl = document.getElementById('remainVal');
     remEl.textContent = remain.toLocaleString() + '원';
@@ -1185,6 +1211,8 @@
     renderSearch();
   }
 
+  let openCompareCat = null; // 비교표에서 펼친 항목
+
   function renderCompare(curCycleTx) {
     const prevStart = new Date(cycleStart.getFullYear(), cycleStart.getMonth() - 1, 17);
     const { endDt: prevEnd } = getCycleDates(prevStart);
@@ -1203,16 +1231,48 @@
       const diffTxt = diff === 0 ? '변동 없음' : (diff > 0 ? `▲ ${diff.toLocaleString()}원` : `▼ ${Math.abs(diff).toLocaleString()}원`);
       const diffColor = diff > 0 ? '#e11d48' : (diff < 0 ? '#059669' : '#64748b');
 
+      const catItems = curExp.filter(t => t.category === cat)
+        .slice().sort((a, b) => a.date < b.date ? -1 : (a.date > b.date ? 1 : 0));
+      const isOpen = openCompareCat === cat;
+
       const row = document.createElement('div');
-      row.className = 'comp-row';
+      row.className = 'comp-row clickable' + (isOpen ? ' open' : '');
+      row.title = '눌러서 상세 내역 보기';
       row.innerHTML = `
-        <div><span class="badge cat-${cat}">${cat}</span></div>
+        <div><span class="comp-arrow">${isOpen ? '▼' : '▶'}</span><span class="badge cat-${cat}">${cat}</span>
+          <span class="sub" style="font-size:0.76rem;">${catItems.length}건</span></div>
         <div>
           <strong>${cSum.toLocaleString()}원</strong>
           <span style="font-size:0.78rem; color:${diffColor}; margin-left:6px; font-weight:600;">(${diffTxt})</span>
         </div>
       `;
+      row.onclick = () => {
+        openCompareCat = isOpen ? null : cat;
+        renderCompare(curCycleTx);
+      };
       box.appendChild(row);
+
+      if (isOpen) {
+        const detail = document.createElement('ul');
+        detail.className = 'comp-detail';
+        if (!catItems.length) {
+          detail.innerHTML = '<li class="sub">이번 주기에 이 항목 지출이 없습니다.</li>';
+        } else {
+          catItems.forEach(item => {
+            const li = document.createElement('li');
+            const [, mm, dd] = item.date.split('-');
+            li.innerHTML = `
+              <span class="comp-date">${Number(mm)}/${Number(dd)}</span>
+              <span class="comp-memo">${escapeHtml(item.memo)}</span>
+              <span class="expense-txt" style="font-weight:700; white-space:nowrap;">-${item.amount.toLocaleString()}원</span>
+            `;
+            li.title = '눌러서 수정';
+            li.onclick = () => openEditTx(item.id);
+            detail.appendChild(li);
+          });
+        }
+        box.appendChild(detail);
+      }
     });
   }
 
