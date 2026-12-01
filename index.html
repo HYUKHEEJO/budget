@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>17일 시작 스마트 공동 가계부</title>
+  <style>
+    :root {
+      --bg: #f3f5fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --income: #059669;
+      --expense: #e11d48;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+      padding: 18px 22px; border-radius: 18px; border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+    h1 { font-size: 1.3rem; display: flex; align-items: center; gap: 8px; }
+    .sub { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: none; border-radius: 11px; padding: 9px 14px; font-weight: 600;
+      cursor: pointer; font-size: 0.88rem; transition: 0.15s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-soft { background: var(--primary-light); color: var(--primary); }
+    .btn-soft:hover { background: #e0e7ff; }
+    .btn-amber { background: #fef3c7; color: #b45309; }
+    .btn-amber:hover { background: #fde68a; }
+    .btn-emerald { background: #d1fae5; color: #047857; }
+    .btn-emerald:hover { background: #a7f3d0; }
+    .btn-danger { background: #ffe4e6; color: var(--expense); padding: 4px 9px; font-size: 0.78rem; border-radius: 8px; }
+
+    .grid-top {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px;
+    }
+    .stat {
+      background: var(--card); padding: 16px 20px; border-radius: 16px;
+      border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
+    }
+    .stat .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .stat .val { font-size: 1.4rem; font-weight: 800; }
+    .income-txt { color: var(--income); }
+    .expense-txt { color: var(--expense); }
+    .progress-wrap { margin-top: 10px; background: #e2e8f0; height: 8px; border-radius: 99px; overflow: hidden; }
+    .progress-bar { height: 100%; background: linear-gradient(90deg, #10b981, #4f46e5); transition: width 0.3s; }
+
+    .main-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card); padding: 18px; border-radius: 18px;
+      border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+    }
+    .cycle-bar {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px;
+    }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .dow { text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--muted); padding: 4px 0; }
+    .dow:first-child { color: #e11d48; }
+    .dow:last-child { color: #2563eb; }
+    .day {
+      min-height: 78px; border: 1px solid var(--border); border-radius: 12px;
+      padding: 6px 7px; cursor: pointer; background: #fff; display: flex;
+      flex-direction: column; justify-content: space-between; font-size: 0.82rem; transition: 0.12s;
+    }
+    .day:hover { border-color: var(--primary); background: #fafbff; }
+    .day.selected { border: 2px solid var(--primary); background: #eef2ff; }
+    .day.today { box-shadow: inset 0 0 0 1.5px #10b981; }
+    .day-num { font-weight: 700; color: #334155; }
+    .day-inc { color: var(--income); font-size: 0.72rem; font-weight: 700; }
+    .day-exp { color: var(--expense); font-size: 0.72rem; font-weight: 700; }
+
+    form { display: grid; gap: 10px; margin-bottom: 14px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid #cbd5e1; font-size: 0.92rem; background: #fff; font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 110px; line-height: 1.45; }
+    details.raw-box { border: 1px dashed #cbd5e1; border-radius: 12px; padding: 8px 10px; }
+    details.raw-box summary { cursor: pointer; font-size: 0.84rem; font-weight: 700; color: #475569; }
+    details.raw-box[open] summary { margin-bottom: 8px; }
+    .quick-amts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 5px 10px; font-size: 0.82rem; cursor: pointer; font-weight: 600; color: #334155;
+    }
+    .chip:hover { background: #e2e8f0; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 700; margin-right: 4px;
+    }
+    .cat-식비 { background: #ffedd5; color: #c2410c; }
+    .cat-카페\/간식 { background: #fef3c7; color: #b45309; }
+    .cat-마트\/생필품 { background: #d1fae5; color: #047857; }
+    .cat-교통\/차량 { background: #dbeafe; color: #1d4ed8; }
+    .cat-주거\/고정비 { background: #ede9fe; color: #6d28d9; }
+    .cat-쇼핑\/의류 { background: #fce7f3; color: #be185d; }
+    .cat-여가\/기타 { background: #f1f5f9; color: #475569; }
+    .cat-급여\/수입 { background: #dcfce7; color: #15803d; }
+
+    .tx-list { list-style: none; display: grid; gap: 8px; max-height: 340px; overflow-y: auto; }
+    .tx-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px 12px; border-radius: 11px; background: #f8fafc;
+      border: 1px solid var(--border); font-size: 0.88rem;
+    }
+
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .bottom-grid { grid-template-columns: 1fr; } }
+    .comp-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 0.88rem;
+    }
+
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.5);
+      align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 560px; padding: 22px;
+      border-radius: 18px; display: grid; gap: 10px; box-shadow: 0 20px 35px rgba(0,0,0,0.15);
+      max-height: 92vh; overflow-y: auto;
+    }
+    .preview-box {
+      max-height: 150px; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); background: #f8fafc; display: flex;
+      align-items: center; justify-content: center;
+    }
+    .preview-box img { max-width: 100%; max-height: 150px; object-fit: contain; }
+    .ocr-status {
+      font-size: 0.84rem; font-weight: 600; color: #4338ca; background: #eef2ff;
+      padding: 8px 12px; border-radius: 10px;
+    }
+    .ocr-item-row {
+      display: grid; grid-template-columns: 1.7fr 1fr auto; gap: 6px; align-items: center;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>💰 17일 시작 스마트 공동 가계부</h1>
+      <div class="sub" id="syncStatusText">로컬 저장 모드 · 우측 설정에서 구글 드라이브를 연결하세요</div>
+    </div>
+    <div class="btn-group">
+      <label class="btn btn-emerald" style="cursor:pointer;">
+        📸 영수증·스크린샷 기록
+        <input type="file" id="receiptFileInput" accept="image/*" style="display:none;" onchange="handleReceiptImage(event)" />
+      </label>
+      <button class="btn btn-emerald" onclick="openPasteMode()">📋 글자 붙여넣기</button>
+      <button class="btn btn-amber" onclick="openFixedModal()">🔄 고정지출 관리</button>
+      <button class="btn btn-soft" onclick="syncFromDrive()">☁️ 지금 동기화</button>
+      <button class="btn btn-primary" onclick="openSyncModal()">⚙️ 드라이브 동기화 설정</button>
+    </div>
+  </header>
+
+  <div class="grid-top">
+    <div class="stat">
+      <div class="label">이번 주기 총예산 (클릭하여 수정)</div>
+      <div class="val" id="budgetVal" style="cursor:pointer;" onclick="openBudgetModal()">2,000,000원</div>
+      <div class="progress-wrap"><div class="progress-bar" id="budgetBar" style="width:0%"></div></div>
+    </div>
+    <div class="stat">
+      <div class="label">이번 주기 총 수입</div>
+      <div class="val income-txt" id="cycleIncVal">+0원</div>
+      <div class="sub" id="cyclePeriodBadge">17일 ~ 익월 16일 기준</div>
+    </div>
+    <div class="stat">
+      <div class="label">이번 주기 총 지출</div>
+      <div class="val expense-txt" id="cycleExpVal">-0원</div>
+      <div class="sub" id="usagePctText">예산의 0% 사용</div>
+    </div>
+    <div class="stat">
+      <div class="label">남은 예산액</div>
+      <div class="val" id="remainVal">2,000,000원</div>
+      <div class="sub" id="dailyGuideText">하루 권장 지출 계산 중</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="panel">
+      <div class="cycle-bar">
+        <button class="btn btn-soft" onclick="changeCycle(-1)">◀ 이전 주기</button>
+        <strong id="cycleTitle" style="font-size:1.05rem;">주기</strong>
+        <button class="btn btn-soft" onclick="changeCycle(1)">다음 주기 ▶</button>
+      </div>
+      <div class="cal" id="calendarGrid"></div>
+    </div>
+
+    <div class="panel" id="detailPanel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+        <h2 style="font-size:1.05rem;" id="selectedDateLabel">선택일 내역</h2>
+        <span class="sub" id="selectedDateSummary" style="font-weight:700;">지출 0원</span>
+      </div>
+      <form id="txForm" onsubmit="addTx(event)">
+        <div class="row2">
+          <select id="txType">
+            <option value="expense">지출 (-)</option>
+            <option value="income">수입 (+)</option>
+          </select>
+          <select id="txCat">
+            <option value="식비">식비</option>
+            <option value="카페/간식">카페/간식</option>
+            <option value="마트/생필품">마트/생필품</option>
+            <option value="교통/차량">교통/차량</option>
+            <option value="주거/고정비">주거/고정비</option>
+            <option value="쇼핑/의류">쇼핑/의류</option>
+            <option value="여가/기타">여가/기타</option>
+            <option value="급여/수입">급여/수입</option>
+          </select>
+        </div>
+        <div class="row2">
+          <input type="text" inputmode="numeric" id="txAmount" placeholder="금액 (원)" oninput="formatCommaInput(this)" required />
+          <input type="text" id="txMemo" placeholder="구매처/항목" />
+        </div>
+        <div class="quick-amts">
+          <button type="button" class="chip" onclick="addAmt(1000)">+1,000</button>
+          <button type="button" class="chip" onclick="addAmt(5000)">+5,000</button>
+          <button type="button" class="chip" onclick="addAmt(10000)">+10,000</button>
+          <button type="button" class="chip" onclick="addAmt(50000)">+50,000</button>
+          <button type="button" class="chip" onclick="document.getElementById('txAmount').value=''">초기화</button>
+        </div>
+        <button type="submit" class="btn btn-primary" style="justify-content:center;">기록 저장하기</button>
+      </form>
+      <ul class="tx-list" id="txList"></ul>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="panel">
+      <h2 style="font-size:1.02rem; margin-bottom:10px;">📊 전월 주기 대비 카테고리별 지출 비교</h2>
+      <div id="compareBox"></div>
+    </div>
+    <div class="panel">
+      <h2 style="font-size:1.02rem; margin-bottom:10px;">🔍 전체 기간 내역 검색</h2>
+      <input type="text" id="searchInput" placeholder="구매처, 품목명, 카테고리 검색" oninput="renderSearch()" style="margin-bottom:10px;" />
+      <ul class="tx-list" id="searchList" style="max-height:210px;"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- 총예산 수정 모달 -->
+<div class="modal-bg" id="budgetModal">
+  <div class="modal">
+    <h2 style="font-size:1.12rem;">💰 이번 주기 총예산 설정</h2>
+    <input type="text" inputmode="numeric" id="budgetInput" oninput="formatCommaInput(this)" />
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button type="button" class="btn btn-soft" onclick="closeModal('budgetModal')">취소</button>
+      <button type="button" class="btn btn-primary" onclick="saveBudgetInput()">예산 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 영수증·스크린샷 AI 자동 추출 + 수정 전용 모달 -->
+<div class="modal-bg" id="receiptModal">
+  <div class="modal">
+    <h2 style="font-size:1.12rem;">📸 영수증·스크린샷 자동 인식 및 수정</h2>
+    <div class="ocr-status" id="ocrStatus">스크린샷에서 물품명과 금액을 불러오는 중입니다...</div>
+    <div class="preview-box" id="previewBox">
+      <img id="receiptPreview" alt="선택한 영수증 또는 스크린샷 미리보기" />
+    </div>
+    <div class="row2">
+      <div>
+        <div class="sub" style="margin-bottom:4px;">결제 날짜</div>
+        <input type="date" id="rcpDate" />
+      </div>
+      <div>
+        <div class="sub" style="margin-bottom:4px;">구매처</div>
+        <input type="text" id="rcpPlace" />
+      </div>
+    </div>
+    <div>
+      <div class="sub" style="margin-bottom:4px;">카테고리</div>
+      <select id="rcpCat">
+        <option value="마트/생필품">마트/생필품</option>
+        <option value="식비">식비</option>
+        <option value="카페/간식">카페/간식</option>
+        <option value="쇼핑/의류">쇼핑/의류</option>
+        <option value="교통/차량">교통/차량</option>
+        <option value="주거/고정비">주거/고정비</option>
+        <option value="여가/기타">여가/기타</option>
+      </select>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="sub">불러온 항목 목록 (틀린 부분만 수정하세요)</span>
+      <button type="button" class="btn btn-soft" style="padding:4px 9px; font-size:0.78rem;" onclick="addOcrRow('', '')">+ 항목 줄 추가</button>
+    </div>
+    <div id="ocrItemsContainer" style="display:grid; gap:7px;"></div>
+    <details class="raw-box" id="rawTextBox">
+      <summary>📝 인식된 글자 보기 · 직접 붙여넣기</summary>
+      <div class="sub" style="margin-bottom:6px;">
+        아이폰: 사진에서 글자를 길게 눌러 <b>모두 선택 → 복사</b> · 갤럭시: 스크린샷의 <b>텍스트 추출 → 복사</b><br />
+        복사한 글자를 아래에 붙여넣고 [자동 분리]를 누르세요.
+      </div>
+      <textarea id="rawText" placeholder="여기에 주문 내역/영수증 글자를 붙여넣으세요"></textarea>
+      <div style="display:flex; justify-content:flex-end; margin-top:6px;">
+        <button type="button" class="btn btn-soft" onclick="reparseRawText()">✂️ 자동 분리</button>
+      </div>
+    </details>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button type="button" class="btn btn-soft" onclick="closeModal('receiptModal')">취소</button>
+      <button type="button" class="btn btn-emerald" onclick="saveReceiptMultiTx()">항목별 일괄 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 드라이브 동기화 설정 모달 -->
+<div class="modal-bg" id="syncModal">
+  <div class="modal">
+    <h2 style="font-size:1.12rem;">☁️ 구글 드라이브 실시간 동기화 설정</h2>
+    <p class="sub">새 배포로 업데이트한 Google Apps Script 웹 앱 URL과 비밀번호(PIN)를 입력하세요.</p>
+    <label class="sub">웹 앱 URL</label>
+    <input type="url" id="cfgUrl" />
+    <label class="sub">비밀번호 (PIN)</label>
+    <input type="password" id="cfgPin" />
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button type="button" class="btn btn-soft" onclick="closeModal('syncModal')">닫기</button>
+      <button type="button" class="btn btn-primary" onclick="saveSyncConfig()">저장 및 동기화 시작</button>
+    </div>
+  </div>
+</div>
+
+<!-- 고정지출 관리 모달 -->
+<div class="modal-bg" id="fixedModal">
+  <div class="modal">
+    <h2 style="font-size:1.12rem;">🔄 매월 고정 지출 관리</h2>
+    <p class="sub">등록해 두면 각 주기(17일~익월 16일)에 버튼 한 번으로 자동 반영됩니다.</p>
+    <div class="row2">
+      <input type="text" inputmode="numeric" id="fixDay" oninput="formatNumberOnly(this, 31)" placeholder="결제일 (1~31)" />
+      <select id="fixCat">
+        <option value="주거/고정비">주거/고정비</option>
+        <option value="교통/차량">교통/차량</option>
+        <option value="식비">식비</option>
+        <option value="여가/기타">여가/기타</option>
+      </select>
+    </div>
+    <div class="row2">
+      <input type="text" inputmode="numeric" id="fixAmt" oninput="formatCommaInput(this)" placeholder="금액 (원)" />
+      <input type="text" id="fixMemo" placeholder="항목명" />
+    </div>
+    <button type="button" class="btn btn-primary" style="justify-content:center;" onclick="addFixedItem()">고정 지출 항목 추가</button>
+    <ul class="tx-list" id="fixedList" style="max-height:180px;"></ul>
+    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:4px;">
+      <button type="button" class="btn btn-emerald" onclick="applyFixedToCycle()">이번 주기에 일괄 반영</button>
+      <button type="button" class="btn btn-soft" onclick="closeModal('fixedModal')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'couple_budget_17_v5';
+  const CFG_KEY = 'couple_budget_drive_cfg_v5';
+
+  let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+    budget: 2000000,
+    transactions: [],
+    fixedExpenses: []
+  };
+  if (!Array.isArray(state.fixedExpenses)) state.fixedExpenses = [];
+
+  let driveCfg = JSON.parse(localStorage.getItem(CFG_KEY) || 'null') || {
+    url: '',
+    pin: ''
+  };
+
+  function getCurrentCycleStart() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+    return d >= 17 ? new Date(y, m, 17) : new Date(y, m - 1, 17);
+  }
+
+  let cycleStart = getCurrentCycleStart();
+  const todayStr = fmtDate(new Date());
+  let selectedDateStr = todayStr;
+
+  function fmtDate(dt) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseCommaNum(val) {
+    return Number(String(val || '').replace(/[^0-9]/g, '')) || 0;
+  }
+
+  function formatCommaInput(el) {
+    const raw = String(el.value || '').replace(/[^0-9]/g, '');
+    el.value = raw ? Number(raw).toLocaleString() : '';
+  }
+
+  function formatNumberOnly(el, maxVal) {
+    const raw = String(el.value || '').replace(/[^0-9]/g, '');
+    if (!raw) { el.value = ''; return; }
+    const n = Math.min(maxVal || 999999999, Number(raw));
+    el.value = String(n);
+  }
+
+  function getCycleDates(startDt) {
+    const nextStart = new Date(startDt.getFullYear(), startDt.getMonth() + 1, 17);
+    const days = Math.round((nextStart - startDt) / 86400000);
+    const list = [];
+    for (let i = 0; i < days; i++) {
+      list.push(new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate() + i));
+    }
+    return {
+      list,
+      endDt: new Date(nextStart.getFullYear(), nextStart.getMonth(), nextStart.getDate() - 1)
+    };
+  }
+
+  function changeCycle(offset) {
+    cycleStart = new Date(cycleStart.getFullYear(), cycleStart.getMonth() + offset, 17);
+    render();
+  }
+
+  function selectDate(ds, shouldScroll) {
+    selectedDateStr = ds;
+    render();
+    if (shouldScroll) {
+      const panel = document.getElementById('detailPanel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function addAmt(v) {
+    const el = document.getElementById('txAmount');
+    const next = parseCommaNum(el.value) + v;
+    el.value = next > 0 ? next.toLocaleString() : '';
+  }
+
+  function addTx(e) {
+    e.preventDefault();
+    const type = document.getElementById('txType').value;
+    const category = document.getElementById('txCat').value;
+    const amount = parseCommaNum(document.getElementById('txAmount').value);
+    const memo = document.getElementById('txMemo').value.trim() || category;
+    if (!amount || amount <= 0) return;
+
+    state.transactions.push({
+      id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      date: selectedDateStr,
+      type,
+      category,
+      amount,
+      memo
+    });
+    document.getElementById('txAmount').value = '';
+    document.getElementById('txMemo').value = '';
+    saveAndSync();
+    render();
+  }
+
+  function deleteTx(id) {
+    state.transactions = state.transactions.filter(t => t.id !== id);
+    saveAndSync();
+    render();
+  }
+
+  function openBudgetModal() {
+    document.getElementById('budgetInput').value = Number(state.budget || 0).toLocaleString();
+    document.getElementById('budgetModal').classList.add('open');
+  }
+
+  function saveBudgetInput() {
+    const num = parseCommaNum(document.getElementById('budgetInput').value);
+    if (!num || num <= 0) {
+      alert('올바른 총예산 금액을 입력해 주세요.');
+      return;
+    }
+    state.budget = num;
+    closeModal('budgetModal');
+    saveAndSync();
+    render();
+  }
+
+  function addOcrRow(nameVal, amtVal) {
+    const container = document.getElementById('ocrItemsContainer');
+    const row = document.createElement('div');
+    row.className = 'ocr-item-row';
+    const formattedAmt = amtVal ? Number(amtVal).toLocaleString() : '';
+    row.innerHTML = `
+      <input type="text" class="ocr-name" value="${escapeHtml(nameVal)}" placeholder="물품명" />
+      <input type="text" inputmode="numeric" class="ocr-amt" value="${formattedAmt}" oninput="formatCommaInput(this)" />
+      <button type="button" class="btn btn-danger" onclick="this.parentElement.remove()">삭제</button>
+    `;
+    container.appendChild(row);
+  }
+
+  function escapeHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /* ===== 휴대폰 안에서 글자 인식 (Tesseract.js · 아이폰/안드로이드 공통 · 무료) ===== */
+  const TESSERACT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  let ocrWorkerPromise = null;
+  let ocrJobId = 0;
+
+  function setOcrStatus(msg) {
+    document.getElementById('ocrStatus').textContent = msg;
+  }
+
+  function loadTesseract() {
+    return new Promise((resolve, reject) => {
+      if (window.Tesseract) return resolve();
+      const s = document.createElement('script');
+      s.src = TESSERACT_SRC;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('글자 인식 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인하세요.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  function getOcrWorker() {
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = (async () => {
+        await loadTesseract();
+        const worker = await Tesseract.createWorker('kor+eng', 1, {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              setOcrStatus(`🔍 글자 인식 중... ${Math.round((m.progress || 0) * 100)}%`);
+            }
+          }
+        });
+        await worker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300' });
+        return worker;
+      })().catch(err => { ocrWorkerPromise = null; throw err; });
+    }
+    return ocrWorkerPromise;
+  }
+
+  // 인식이 잘 되도록 크기 조정 + 흑백 변환 (다크모드 스크린샷은 반전)
+  function prepareImageForOcr(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('지원하지 않는 이미지 형식입니다.'));
+        img.onload = () => {
+          // 한글 상품명은 글자가 클수록 잘 읽힘 → 가로 약 2200px까지 확대 (최대 3배)
+          let scale = Math.min(3, Math.max(1, 2200 / img.width));
+          const MAX_AREA = 14000000; // 아이폰 캔버스 한도 고려
+          if (img.width * img.height * scale * scale > MAX_AREA) {
+            scale = Math.sqrt(MAX_AREA / (img.width * img.height));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const p = d.data;
+          let sum = 0;
+          for (let i = 0; i < p.length; i += 4) {
+            const g = p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114;
+            p[i] = g;
+            sum += g;
+          }
+          const invert = sum / (p.length / 4) < 110; // 다크모드 화면이면 반전
+          // 회색 글씨(상품명)가 또렷해지도록 대비 강화: 밝은 배경은 흰색, 글자는 더 진하게
+          for (let i = 0; i < p.length; i += 4) {
+            let g = invert ? 255 - p[i] : p[i];
+            g = g >= 200 ? 255 : Math.max(0, Math.round((g - 40) * 255 / 160));
+            p[i] = p[i + 1] = p[i + 2] = g;
+          }
+          ctx.putImageData(d, 0, 0);
+          resolve({ previewUrl: reader.result, canvas });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* ===== 인식된 글자 → 날짜·구매처·물품·금액 자동 분리 ===== */
+  const NOISE_RE = /배송|도착|주문|바로\s*구매|장바구니|결제|합\s*계|총\s*(액|금액|결제|합)|할인|쿠폰|포인트|적립|부가세|과세|면세|거스름|받을|받은|영수증|사업자|전화|TEL|주소|대표자?|승인|일시불|할부|리뷰|교환|반품|구매\s*확정|상세\s*보기|판매자|단가|수량|배달\s*팁|배달비|배송비/i;
+  const PRICE_WON_RE = /(\d{1,3}(?:[.,]\d{3})+|\d{3,7})\s*원/g;
+  const PRICE_TAIL_RE = /(\d{1,3}(?:[.,]\d{3})+)\s*$/;
+  const DATE_LINE_RE = /20\d{2}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}/;
+  const HAS_WORD_RE = /[가-힣a-zA-Z]{2,}/;
+
+  const PLACE_RULES = [
+    ['쿠팡', /쿠팡|coupang|로켓\s*(배송|프레시|와우)/i], ['네이버', /네이버|naver|스마트스토어/i],
+    ['배달의민족', /배달의\s*민족|배민/], ['요기요', /요기요/], ['쿠팡이츠', /쿠팡\s*이츠/],
+    ['11번가', /11번가/], ['G마켓', /G마켓|지마켓|gmarket/i], ['컬리', /컬리|kurly/i],
+    ['이마트', /이마트|emart/i], ['홈플러스', /홈플러스/], ['롯데마트', /롯데마트/],
+    ['하나로마트', /하나로/], ['코스트코', /코스트코|costco/i], ['다이소', /다이소|daiso/i],
+    ['올리브영', /올리브영/], ['스타벅스', /스타벅스|starbucks/i], ['이디야', /이디야/],
+    ['메가커피', /메가\s*(MGC)?\s*커피/i], ['투썸플레이스', /투썸/], ['파리바게뜨', /파리바게/],
+    ['배스킨라빈스', /배스킨/], ['GS25', /GS\s*25/i], ['CU', /\bCU\b/], ['세븐일레븐', /세븐일레븐|7-?eleven/i],
+    ['무신사', /무신사/]
+  ];
+  const CAT_BY_PLACE = {
+    '배달의민족': '식비', '요기요': '식비', '쿠팡이츠': '식비',
+    '스타벅스': '카페/간식', '이디야': '카페/간식', '메가커피': '카페/간식', '투썸플레이스': '카페/간식',
+    '파리바게뜨': '카페/간식', '배스킨라빈스': '카페/간식',
+    '무신사': '쇼핑/의류', '올리브영': '쇼핑/의류'
+  };
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function cleanName(s) {
+    let t = String(s || '').replace(/[|\[\]{}<>_=~^`'"“”‘’•·*©®]/g, ' ').replace(/\s+/g, ' ').trim();
+    // "주 방 세 제" 처럼 글자마다 띄어진 경우 붙이기
+    const tokens = t.split(' ');
+    const singles = tokens.filter(x => x.length === 1).length;
+    if ((tokens.length >= 2 && singles === tokens.length) || (tokens.length >= 3 && singles > tokens.length / 2)) {
+      t = tokens.join('');
+    }
+    return t.slice(0, 50);
+  }
+
+  function findDate(full) {
+    const m = full.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
+    if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) {
+      return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+    }
+    const m2 = full.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\(|(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (m2) {
+      const mo = +(m2[1] || m2[3]), da = +(m2[2] || m2[4]);
+      if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+        const now = new Date();
+        let y = now.getFullYear();
+        if (new Date(y, mo - 1, da) > now) y -= 1;
+        return `${y}-${pad2(mo)}-${pad2(da)}`;
+      }
+    }
+    return '';
+  }
+
+  function parseReceiptText(text) {
+    const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const full = lines.join(' ');
+    const items = [];
+    let buf = [];
+
+    lines.forEach(line => {
+      const isNoise = NOISE_RE.test(line);
+      const wons = [...line.matchAll(PRICE_WON_RE)];
+
+      // ① "8,680원" 처럼 '원'이 붙은 금액 줄 (쿠팡·온라인 주문내역)
+      if (wons.length && !isNoise) {
+        const amount = parseCommaNum(wons[wons.length - 1][1]);
+        const before = cleanName(line.slice(0, wons[0].index).replace(/[\d.,\s]+$/, ''));
+        const name = HAS_WORD_RE.test(before) ? before : cleanName(buf.slice(-2).join(' '));
+        if (name && amount > 0) items.push({ name, amount });
+        buf = [];
+        return;
+      }
+      if (isNoise || DATE_LINE_RE.test(line)) { buf = []; return; }
+
+      // ② "콩나물  2  1,500  3,000" 처럼 끝에 금액이 오는 줄 (종이 영수증)
+      const tail = line.match(PRICE_TAIL_RE);
+      const headText = line.slice(0, Math.max(0, line.search(/\d/))).replace(/\s/g, '');
+      if (tail && /[가-힣]|[a-zA-Z]{2,}/.test(headText)) {
+        const name = cleanName(line.slice(0, line.search(/\d/)));
+        const amount = parseCommaNum(tail[1]);
+        if (name && amount > 0) items.push({ name, amount });
+        buf = [];
+        return;
+      }
+
+      // ③ 금액이 없는 글자 줄 → 다음 금액 줄의 물품명 후보
+      if (HAS_WORD_RE.test(line)) buf.push(line);
+    });
+
+    let place = '';
+    for (const [name, re] of PLACE_RULES) {
+      if (re.test(full)) { place = name; break; }
+    }
+    return { date: findDate(full), place, category: CAT_BY_PLACE[place] || '', items };
+  }
+
+  function applyParsed(p) {
+    if (p.date) document.getElementById('rcpDate').value = p.date;
+    if (p.place) document.getElementById('rcpPlace').value = p.place;
+    if (p.category) document.getElementById('rcpCat').value = p.category;
+    document.getElementById('ocrItemsContainer').innerHTML = '';
+    if (p.items.length) p.items.forEach(it => addOcrRow(it.name, it.amount));
+    else addOcrRow('', '');
+    return p.items.length;
+  }
+
+  function resetReceiptModal(withImage) {
+    ocrJobId++;
+    document.getElementById('previewBox').style.display = withImage ? 'flex' : 'none';
+    document.getElementById('receiptPreview').removeAttribute('src');
+    document.getElementById('rcpDate').value = selectedDateStr;
+    document.getElementById('rcpPlace').value = '';
+    document.getElementById('rcpCat').value = '마트/생필품';
+    document.getElementById('ocrItemsContainer').innerHTML = '';
+    document.getElementById('rawText').value = '';
+    document.getElementById('rawTextBox').open = !withImage;
+    document.getElementById('receiptModal').classList.add('open');
+  }
+
+  function openPasteMode() {
+    resetReceiptModal(false);
+    setOcrStatus('📋 사진 속 글자를 복사해서 아래 칸에 붙여넣고 [자동 분리]를 누르세요.');
+    document.getElementById('rawText').focus();
+  }
+
+  function reparseRawText() {
+    const n = applyParsed(parseReceiptText(document.getElementById('rawText').value));
+    setOcrStatus(n
+      ? `✅ ${n}개 항목을 찾았어요. 틀린 부분만 고친 뒤 저장하세요.`
+      : '⚠️ 금액이 있는 항목을 찾지 못했어요. 위 칸에 직접 입력해 주세요.');
+  }
+
+  async function handleReceiptImage(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+
+    resetReceiptModal(true);
+    const myJob = ocrJobId;
+    setOcrStatus('🖼️ 이미지 준비 중...');
+
+    try {
+      const prep = await prepareImageForOcr(file);
+      if (myJob !== ocrJobId) return;
+      document.getElementById('receiptPreview').src = prep.previewUrl;
+      setOcrStatus('⏳ 글자 인식 준비 중... (맨 처음 한 번은 10~20초 걸려요)');
+
+      const worker = await getOcrWorker();
+      if (myJob !== ocrJobId) return;
+      const { data } = await worker.recognize(prep.canvas);
+      if (myJob !== ocrJobId) return;
+
+      document.getElementById('rawText').value = data.text || '';
+      const n = applyParsed(parseReceiptText(data.text));
+      if (n) {
+        setOcrStatus(`✅ ${n}개 항목을 찾았어요. 틀린 부분만 고친 뒤 저장하세요.`);
+      } else {
+        setOcrStatus('⚠️ 항목을 찾지 못했어요. 아래 "인식된 글자"를 고치거나 붙여넣은 뒤 [자동 분리]를 눌러 주세요.');
+        document.getElementById('rawTextBox').open = true;
+      }
+    } catch (err) {
+      if (myJob !== ocrJobId) return;
+      document.getElementById('ocrItemsContainer').innerHTML = '';
+      addOcrRow('', '');
+      document.getElementById('rawTextBox').open = true;
+      setOcrStatus('⚠️ 인식 오류: ' + err.message + ' — 직접 입력하거나 글자를 붙여넣어 주세요.');
+    }
+  }
+
+  function saveReceiptMultiTx() {
+    const date = document.getElementById('rcpDate').value || selectedDateStr;
+    const place = document.getElementById('rcpPlace').value.trim();
+    const category = document.getElementById('rcpCat').value;
+    const rows = document.querySelectorAll('#ocrItemsContainer .ocr-item-row');
+
+    const validItems = [];
+    rows.forEach(r => {
+      const name = r.querySelector('.ocr-name').value.trim();
+      const amount = parseCommaNum(r.querySelector('.ocr-amt').value);
+      if (name && amount > 0) {
+        validItems.push({ name, amount });
+      }
+    });
+
+    if (!validItems.length) {
+      alert('저장할 물품명과 금액이 최소 1개 이상 필요합니다.');
+      return;
+    }
+
+    validItems.forEach((it, idx) => {
+      const memoLabel = place ? `${it.name} ${place}` : it.name;
+      state.transactions.push({
+        id: Date.now() + '_rcp_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+        date,
+        type: 'expense',
+        category,
+        amount: it.amount,
+        memo: memoLabel
+      });
+    });
+
+    selectedDateStr = date;
+    closeModal('receiptModal');
+    saveAndSync();
+    render();
+  }
+
+  function openFixedModal() {
+    renderFixedList();
+    document.getElementById('fixedModal').classList.add('open');
+  }
+
+  function addFixedItem() {
+    const day = Number(document.getElementById('fixDay').value);
+    const category = document.getElementById('fixCat').value;
+    const amount = parseCommaNum(document.getElementById('fixAmt').value);
+    const memo = document.getElementById('fixMemo').value.trim();
+    if (!day || day < 1 || day > 31 || !amount || !memo) {
+      alert('결제일(1~31), 금액, 항목명을 모두 입력해 주세요.');
+      return;
+    }
+    state.fixedExpenses.push({ id: 'fix_' + Date.now(), day, category, amount, memo });
+    document.getElementById('fixDay').value = '';
+    document.getElementById('fixAmt').value = '';
+    document.getElementById('fixMemo').value = '';
+    saveAndSync();
+    renderFixedList();
+  }
+
+  function removeFixedItem(id) {
+    state.fixedExpenses = state.fixedExpenses.filter(f => f.id !== id);
+    saveAndSync();
+    renderFixedList();
+  }
+
+  function renderFixedList() {
+    const ul = document.getElementById('fixedList');
+    ul.innerHTML = '';
+    if (!state.fixedExpenses.length) {
+      ul.innerHTML = '<li class="sub">등록된 고정 지출이 없습니다.</li>';
+      return;
+    }
+    state.fixedExpenses.forEach(f => {
+      const li = document.createElement('li');
+      li.className = 'tx-item';
+      li.innerHTML = `
+        <div><strong>매월 ${f.day}일</strong> · [${f.category}] ${f.memo}</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="expense-txt" style="font-weight:700;">-${f.amount.toLocaleString()}원</span>
+          <button type="button" class="btn btn-danger" onclick="removeFixedItem('${f.id}')">삭제</button>
+        </div>
+      `;
+      ul.appendChild(li);
+    });
+  }
+
+  function applyFixedToCycle() {
+    if (!state.fixedExpenses.length) {
+      alert('먼저 고정 지출 항목을 추가해 주세요.');
+      return;
+    }
+    const { list } = getCycleDates(cycleStart);
+    let addedCount = 0;
+    state.fixedExpenses.forEach(f => {
+      const targetDt = list.find(dt => dt.getDate() === f.day);
+      if (!targetDt) return;
+      const ds = fmtDate(targetDt);
+      const exists = state.transactions.some(t => t.date === ds && t.memo === `[고정] ${f.memo}` && t.amount === f.amount);
+      if (!exists) {
+        state.transactions.push({
+          id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: ds,
+          type: 'expense',
+          category: f.category,
+          amount: f.amount,
+          memo: `[고정] ${f.memo}`
+        });
+        addedCount++;
+      }
+    });
+    saveAndSync();
+    render();
+    alert(addedCount > 0 ? `이번 주기에 고정 지출 ${addedCount}건이 반영되었습니다!` : '이미 이번 주기에 모두 반영되어 있습니다.');
+  }
+
+  function saveLocal() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  async function saveAndSync() {
+    saveLocal();
+    if (!driveCfg.url || !driveCfg.pin) return;
+    try {
+      setSyncText('☁️ 구글 드라이브에 저장 중...');
+      const res = await fetch(driveCfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save', pin: driveCfg.pin, data: state })
+      });
+      const json = await res.json();
+      if (json.status === 'success') {
+        setSyncText('✅ 구글 드라이브 동기화 완료 (' + new Date().toLocaleTimeString() + ')');
+      } else {
+        setSyncText('⚠️ 동기화 오류: ' + (json.message || '설정 확인'));
+      }
+    } catch (err) {
+      setSyncText('⚠️ 네트워크 오류: ' + err.message);
+    }
+  }
+
+  async function syncFromDrive() {
+    if (!driveCfg.url || !driveCfg.pin) {
+      openSyncModal();
+      return;
+    }
+    try {
+      setSyncText('☁️ 구글 드라이브에서 최신 내역 불러오는 중...');
+      const url = `${driveCfg.url}?action=load&pin=${encodeURIComponent(driveCfg.pin)}&t=${Date.now()}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.status === 'success' && json.data) {
+        state = {
+          budget: Number(json.data.budget) || 2000000,
+          transactions: Array.isArray(json.data.transactions) ? json.data.transactions : [],
+          fixedExpenses: Array.isArray(json.data.fixedExpenses) ? json.data.fixedExpenses : []
+        };
+        saveLocal();
+        render();
+        setSyncText('✅ 구글 드라이브 최신 내역 동기화됨 (' + new Date().toLocaleTimeString() + ')');
+      } else {
+        setSyncText('⚠️ 불러오기 실패: ' + (json.message || '비밀번호/URL을 확인하세요'));
+      }
+    } catch (err) {
+      setSyncText('⚠️ 연결 오류: ' + err.message);
+    }
+  }
+
+  function setSyncText(msg) {
+    document.getElementById('syncStatusText').textContent = msg;
+  }
+
+  function openSyncModal() {
+    document.getElementById('cfgUrl').value = driveCfg.url || '';
+    document.getElementById('cfgPin').value = driveCfg.pin || '';
+    document.getElementById('syncModal').classList.add('open');
+  }
+
+  function closeModal(id) {
+    if (id === 'receiptModal') ocrJobId++;
+    document.getElementById(id).classList.remove('open');
+  }
+
+  async function saveSyncConfig() {
+    driveCfg.url = document.getElementById('cfgUrl').value.trim();
+    driveCfg.pin = document.getElementById('cfgPin').value.trim();
+    localStorage.setItem(CFG_KEY, JSON.stringify(driveCfg));
+    closeModal('syncModal');
+    await syncFromDrive();
+  }
+
+  function render() {
+    const { list, endDt } = getCycleDates(cycleStart);
+    const startStr = fmtDate(cycleStart);
+    const endStr = fmtDate(endDt);
+
+    document.getElementById('cycleTitle').textContent =
+      `${cycleStart.getFullYear()}년 ${cycleStart.getMonth() + 1}월 ${cycleStart.getDate()}일 ~ ${endDt.getMonth() + 1}월 ${endDt.getDate()}일`;
+
+    const cycleTx = state.transactions.filter(t => t.date >= startStr && t.date <= endStr);
+    const incTotal = cycleTx.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+    const expTotal = cycleTx.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+    const remain = state.budget - expTotal;
+    const pct = state.budget > 0 ? Math.min(100, Math.round((expTotal / state.budget) * 100)) : 0;
+
+    document.getElementById('budgetVal').textContent = state.budget.toLocaleString() + '원';
+    document.getElementById('budgetBar').style.width = pct + '%';
+    document.getElementById('budgetBar').style.background =
+      pct >= 90 ? '#e11d48' : (pct >= 70 ? '#f59e0b' : 'linear-gradient(90deg, #10b981, #4f46e5)');
+    document.getElementById('cycleIncVal').textContent = '+' + incTotal.toLocaleString() + '원';
+    document.getElementById('cycleExpVal').textContent = '-' + expTotal.toLocaleString() + '원';
+    document.getElementById('usagePctText').textContent = `예산의 ${pct}% 사용`;
+
+    const remEl = document.getElementById('remainVal');
+    remEl.textContent = remain.toLocaleString() + '원';
+    remEl.style.color = remain < 0 ? 'var(--expense)' : 'var(--text)';
+
+    const now = new Date();
+    const remainDays = Math.max(1, Math.ceil((endDt - now) / 86400000) + 1);
+    document.getElementById('dailyGuideText').textContent =
+      remain > 0 ? `하루 권장 지출 약 ${Math.floor(remain / remainDays).toLocaleString()}원` : '예산 초과 상태';
+
+    const grid = document.getElementById('calendarGrid');
+    grid.innerHTML = '';
+    ['일', '월', '화', '수', '목', '금', '토'].forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'dow';
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+
+    const firstDow = list[0].getDay();
+    for (let i = 0; i < firstDow; i++) {
+      grid.appendChild(document.createElement('div'));
+    }
+
+    list.forEach(dt => {
+      const ds = fmtDate(dt);
+      const dayTx = state.transactions.filter(t => t.date === ds);
+      const dInc = dayTx.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+      const dExp = dayTx.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+
+      const cell = document.createElement('div');
+      cell.className = 'day' + (ds === selectedDateStr ? ' selected' : '') + (ds === todayStr ? ' today' : '');
+      cell.onclick = () => selectDate(ds, true);
+      cell.innerHTML = `
+        <div class="day-num">${dt.getMonth() + 1}/${dt.getDate()}</div>
+        <div>
+          ${dInc ? `<div class="day-inc">+${dInc.toLocaleString()}</div>` : ''}
+          ${dExp ? `<div class="day-exp">-${dExp.toLocaleString()}</div>` : ''}
+        </div>
+      `;
+      grid.appendChild(cell);
+    });
+
+    const dayItems = state.transactions.filter(t => t.date === selectedDateStr);
+    const dayExpSum = dayItems.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+    const dayIncSum = dayItems.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+
+    document.getElementById('selectedDateLabel').textContent = `📅 ${selectedDateStr} 상세 내역`;
+    document.getElementById('selectedDateSummary').textContent =
+      `수입 +${dayIncSum.toLocaleString()}원 · 지출 -${dayExpSum.toLocaleString()}원`;
+
+    const ul = document.getElementById('txList');
+    ul.innerHTML = '';
+    if (!dayItems.length) {
+      ul.innerHTML = '<li class="sub" style="padding:12px 0;">이 날짜에는 등록된 내역이 없습니다.</li>';
+    } else {
+      dayItems.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'tx-item';
+        const sign = item.type === 'income' ? '+' : '-';
+        const cls = item.type === 'income' ? 'income-txt' : 'expense-txt';
+        li.innerHTML = `
+          <div>
+            <span class="badge cat-${escapeHtml(item.category)}">${escapeHtml(item.category)}</span>
+            <span>${escapeHtml(item.memo)}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <span class="${cls}" style="font-weight:700;">${sign}${item.amount.toLocaleString()}원</span>
+            <button type="button" class="btn btn-danger" onclick="deleteTx('${item.id}')">삭제</button>
+          </div>
+        `;
+        ul.appendChild(li);
+      });
+    }
+
+    renderCompare(cycleTx);
+    renderSearch();
+  }
+
+  function renderCompare(curCycleTx) {
+    const prevStart = new Date(cycleStart.getFullYear(), cycleStart.getMonth() - 1, 17);
+    const { endDt: prevEnd } = getCycleDates(prevStart);
+    const pStartStr = fmtDate(prevStart);
+    const pEndStr = fmtDate(prevEnd);
+    const prevTx = state.transactions.filter(t => t.date >= pStartStr && t.date <= pEndStr && t.type === 'expense');
+    const curExp = curCycleTx.filter(t => t.type === 'expense');
+
+    const cats = ['식비', '카페/간식', '마트/생필품', '교통/차량', '주거/고정비', '쇼핑/의류', '여가/기타'];
+    const box = document.getElementById('compareBox');
+    box.innerHTML = '';
+    cats.forEach(cat => {
+      const cSum = curExp.filter(t => t.category === cat).reduce((a, b) => a + b.amount, 0);
+      const pSum = prevTx.filter(t => t.category === cat).reduce((a, b) => a + b.amount, 0);
+      const diff = cSum - pSum;
+      const diffTxt = diff === 0 ? '변동 없음' : (diff > 0 ? `▲ ${diff.toLocaleString()}원` : `▼ ${Math.abs(diff).toLocaleString()}원`);
+      const diffColor = diff > 0 ? '#e11d48' : (diff < 0 ? '#059669' : '#64748b');
+
+      const row = document.createElement('div');
+      row.className = 'comp-row';
+      row.innerHTML = `
+        <div><span class="badge cat-${cat}">${cat}</span></div>
+        <div>
+          <strong>${cSum.toLocaleString()}원</strong>
+          <span style="font-size:0.78rem; color:${diffColor}; margin-left:6px; font-weight:600;">(${diffTxt})</span>
+        </div>
+      `;
+      box.appendChild(row);
+    });
+  }
+
+  function renderSearch() {
+    const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const ul = document.getElementById('searchList');
+    ul.innerHTML = '';
+    const filtered = state.transactions
+      .filter(t => !q || t.memo.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.date.includes(q))
+      .slice()
+      .reverse()
+      .slice(0, 30);
+
+    if (!filtered.length) {
+      ul.innerHTML = '<li class="sub">검색 결과가 없습니다.</li>';
+      return;
+    }
+    filtered.forEach(item => {
+      const li = document.createElement('li');
+      li.className = 'tx-item';
+      const sign = item.type === 'income' ? '+' : '-';
+      const cls = item.type === 'income' ? 'income-txt' : 'expense-txt';
+      li.innerHTML = `
+        <div>
+          <span style="font-size:0.76rem; color:#64748b; margin-right:6px;">${item.date}</span>
+          <span class="badge cat-${escapeHtml(item.category)}">${escapeHtml(item.category)}</span>
+          <span>${escapeHtml(item.memo)}</span>
+        </div>
+        <span class="${cls}" style="font-weight:700;">${sign}${item.amount.toLocaleString()}원</span>
+      `;
+      ul.appendChild(li);
+    });
+  }
+
+  render();
+  if (driveCfg.url && driveCfg.pin) {
+    syncFromDrive();
+  }
+</script>
+</body>
+</html>
